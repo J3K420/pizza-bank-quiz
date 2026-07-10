@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14110d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Pizza Bank · Menu Quiz</title>
+</head>
+<body>
+<style>
+  :root{
+    --ink:#14110d;          /* ledger near-black, warm-brown bias */
+    --ink-2:#1e1a13;        /* raised */
+    --paper:#e9e2d0;        /* aged paper card */
+    --paper-2:#f3eede;      /* lighter paper */
+    --line:#3a332600;       /* (unused placeholder) */
+    --rule:#39322400;
+    --edge:#2b251a;         /* dark hairline on ink */
+    --edge-p:#cabf9f;       /* hairline on paper */
+    --gold:#c9a24b;         /* brass / vault / money */
+    --gold-dim:#8a6f34;
+    --oxblood:#9e3b32;      /* wrong / alarm */
+    --safe:#4f7a52;         /* correct / score */
+    --text:#efe8d6;         /* warm off-white on ink */
+    --muted:#a99c7e;        /* warm taupe secondary */
+    --ink-on-paper:#221d14;
+    --muted-paper:#6b6047;
+    --mono: ui-monospace,"SF Mono","Roboto Mono",Menlo,Consolas,monospace;
+    --sans: -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--ink);color:var(--text);font-family:var(--sans);
+    line-height:1.5;-webkit-font-smoothing:antialiased;
+    background-image:
+      radial-gradient(120% 80% at 50% -10%, rgba(201,162,75,.10), transparent 60%),
+      repeating-linear-gradient(0deg, rgba(255,255,255,.012) 0 1px, transparent 1px 3px);
+    min-height:100vh}
+  .wrap{max-width:520px;margin:0 auto;padding:0 16px 40px;min-height:100vh;
+    display:flex;flex-direction:column}
+
+  /* ---------- masthead ---------- */
+  header{padding:26px 0 14px;text-align:center}
+  .badge{font-family:var(--mono);font-size:10.5px;letter-spacing:.34em;
+    text-transform:uppercase;color:var(--gold);border:1px solid var(--gold-dim);
+    border-radius:999px;padding:5px 13px;display:inline-block}
+  h1{font-size:clamp(30px,9vw,44px);margin:14px 0 2px;font-weight:800;
+    letter-spacing:-.02em;line-height:.95;text-wrap:balance}
+  h1 .vault{color:var(--gold);display:block;font-size:.62em;font-weight:700;
+    letter-spacing:.02em;margin-top:6px}
+  .tag{color:var(--muted);font-size:13px;margin:8px 0 0;font-family:var(--mono);
+    letter-spacing:.02em}
+
+  /* ---------- HUD ---------- */
+  .hud{display:none;gap:10px;align-items:center;padding:12px 2px 6px;
+    font-family:var(--mono);font-size:12px}
+  .hud.on{display:flex}
+  .prog{flex:1;height:7px;border-radius:6px;background:#2a2418;overflow:hidden;
+    border:1px solid var(--edge)}
+  .prog b{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold-dim),var(--gold));
+    transition:width .35s ease}
+  .qn{color:var(--muted)}
+  .take{color:var(--gold);white-space:nowrap}
+  .take .n{color:var(--text);font-weight:700}
+
+  /* ---------- card stack ---------- */
+  main{flex:1;display:flex;flex-direction:column;justify-content:center}
+  .card{background:var(--paper);color:var(--ink-on-paper);border-radius:14px;
+    padding:22px 20px 20px;box-shadow:0 18px 40px -20px rgba(0,0,0,.7),0 2px 0 rgba(255,255,255,.15) inset;
+    border:1px solid var(--edge-p);position:relative}
+  .card::before{content:"";position:absolute;inset:6px;border:1px dashed #b7ab89;
+    border-radius:9px;pointer-events:none;opacity:.55}
+  .kicker{font-family:var(--mono);font-size:10.5px;letter-spacing:.24em;
+    text-transform:uppercase;color:var(--muted-paper);display:flex;
+    justify-content:space-between;align-items:center;position:relative}
+  .kicker .mode{color:var(--gold-dim);font-weight:700}
+  .q{font-size:20px;font-weight:700;line-height:1.28;margin:12px 0 4px;
+    text-wrap:balance;position:relative;letter-spacing:-.01em}
+  .q .hi{color:var(--oxblood)}
+
+  .opts{display:flex;flex-direction:column;gap:9px;margin:16px 0 0;position:relative}
+  .opt{appearance:none;text-align:left;width:100%;font:inherit;cursor:pointer;
+    background:var(--paper-2);color:var(--ink-on-paper);border:1.5px solid #cabf9f;
+    border-radius:10px;padding:13px 14px;font-size:15.5px;line-height:1.3;
+    transition:transform .08s,border-color .12s,background .12s;
+    display:flex;gap:11px;align-items:center}
+  .opt:hover{border-color:var(--gold-dim)}
+  .opt:active{transform:scale(.99)}
+  .opt:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+  .opt .key{font-family:var(--mono);font-size:12px;font-weight:700;color:#fff;
+    background:#8a7f5f;border-radius:6px;min-width:23px;height:23px;
+    display:grid;place-items:center;flex:0 0 auto}
+  .opt.correct{background:#dbe8d5;border-color:var(--safe)}
+  .opt.correct .key{background:var(--safe)}
+  .opt.wrong{background:#f0d8d4;border-color:var(--oxblood)}
+  .opt.wrong .key{background:var(--oxblood)}
+  .opt.dim{opacity:.5}
+  .opt[disabled]{cursor:default}
+
+  .verdict{margin:15px 0 0;padding:12px 13px;border-radius:10px;font-size:14px;
+    line-height:1.42;display:none;position:relative}
+  .verdict.show{display:block}
+  .verdict.win{background:#e0ecdb;border:1px solid var(--safe);color:#2e4a30}
+  .verdict.bust{background:#f2ddd9;border:1px solid var(--oxblood);color:#5f241f}
+  .verdict b{font-weight:800}
+  .verdict .lead{font-family:var(--mono);font-size:10.5px;letter-spacing:.18em;
+    text-transform:uppercase;display:block;margin-bottom:4px;opacity:.8}
+
+  .next{margin:16px 0 2px;width:100%;font:inherit;font-weight:800;font-size:16px;
+    letter-spacing:.02em;cursor:pointer;border:none;border-radius:11px;
+    padding:15px;background:var(--gold);color:#20180a;
+    box-shadow:0 6px 0 var(--gold-dim);transition:transform .08s,box-shadow .08s;
+    display:none}
+  .next.show{display:block}
+  .next:active{transform:translateY(4px);box-shadow:0 2px 0 var(--gold-dim)}
+  .next:focus-visible{outline:2px solid #fff;outline-offset:2px}
+
+  /* ---------- start / setup ---------- */
+  .setup{position:relative}
+  .setup p.blurb{color:var(--ink-on-paper);font-size:15px;line-height:1.5;margin:14px 0 4px}
+  .setup .modes{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:16px 0 4px;position:relative}
+  .mchip{appearance:none;font:inherit;cursor:pointer;text-align:left;
+    background:var(--paper-2);border:1.5px solid #cabf9f;border-radius:10px;
+    padding:11px 12px;color:var(--ink-on-paper)}
+  .mchip[aria-pressed="true"]{border-color:var(--gold-dim);background:#efe6cf;
+    box-shadow:0 0 0 2px rgba(201,162,75,.35) inset}
+  .mchip .t{font-weight:700;font-size:14px;display:block}
+  .mchip .d{font-size:11.5px;color:var(--muted-paper);display:block;margin-top:2px}
+  .mchip:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+  .lenrow{display:flex;gap:8px;margin:6px 0 2px;position:relative}
+  .lenrow .lbl{font-family:var(--mono);font-size:10.5px;letter-spacing:.2em;
+    text-transform:uppercase;color:var(--muted-paper);align-self:center;margin-right:2px}
+  .len{appearance:none;font:inherit;cursor:pointer;background:var(--paper-2);
+    border:1.5px solid #cabf9f;border-radius:8px;padding:7px 0;flex:1;font-weight:700;
+    color:var(--ink-on-paper);font-family:var(--mono);font-size:14px}
+  .len[aria-pressed="true"]{border-color:var(--gold-dim);background:#efe6cf}
+
+  /* ---------- debrief ---------- */
+  .debrief{text-align:center;position:relative}
+  .safe-dial{width:132px;height:132px;margin:6px auto 4px;position:relative}
+  .grade{font-family:var(--mono);font-size:12px;letter-spacing:.24em;
+    text-transform:uppercase;color:var(--muted-paper)}
+  .score-big{font-size:52px;font-weight:800;letter-spacing:-.02em;line-height:1;
+    margin:2px 0;font-variant-numeric:tabular-nums}
+  .score-big .slash{color:var(--muted-paper);font-weight:600;font-size:.5em}
+  .rank{font-size:19px;font-weight:800;margin:8px 0 2px;color:var(--oxblood)}
+  .rank.good{color:var(--safe)}
+  .rank.ace{color:var(--gold-dim)}
+  .debrief p.note{color:var(--muted-paper);font-size:14px;line-height:1.45;margin:6px 4px 0}
+  .missed{text-align:left;margin:16px 0 0}
+  .missed h4{font-family:var(--mono);font-size:11px;letter-spacing:.2em;text-transform:uppercase;
+    color:var(--oxblood);margin:0 0 8px}
+  .missed ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+  .missed li{font-size:13.5px;line-height:1.4;background:var(--paper-2);
+    border-left:3px solid var(--oxblood);border-radius:0 8px 8px 0;padding:9px 11px;color:#3d3628}
+  .missed li b{color:var(--ink-on-paper)}
+
+  footer{text-align:center;color:var(--muted);font-family:var(--mono);font-size:11px;
+    padding:20px 0 4px;letter-spacing:.02em}
+  footer .st{color:var(--gold-dim)}
+
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header>
+    <span class="badge">Kirkland · WA · est. training</span>
+    <h1>Pizza Bank<span class="vault">The Vault Training</span></h1>
+    <p class="tag" id="tag">crack the menu before your shift</p>
+  </header>
+
+  <div class="hud" id="hud">
+    <span class="qn" id="qn">01 / 12</span>
+    <span class="prog"><b id="progbar"></b></span>
+    <span class="take">TAKE <span class="n" id="takeN">0</span></span>
+  </div>
+
+  <main id="main"><!-- cards injected --></main>
+
+  <footer>Pizza Bank Restaurant · 14401 124th Ave NE · <span class="st">study mode</span></footer>
+</div>
+
+<script>
+/* ============================================================
+   REAL MENU DATA — Pizza Bank Restaurant, Kirkland WA
+   Everything below is straight off the menu, used to build
+   study questions. (Prices/sizes/toppings all verbatim.)
+   ============================================================ */
+
+const PIZZAS = [
+  {n:"Most Wanted", sm:23, lg:34, top:["pepperoni","mushrooms","salami","black olives","canadian bacon","yellow onions","green peppers"]},
+  {n:"Supreme", sm:23, lg:34, top:["ground sausage","pepperoni","green peppers","red onions","mushrooms","black olives"]},
+  {n:"Roadhouse", sm:18, lg:28, top:["spicy Italian sausage","yellow onions","pepperoni"], note:"layered & baked crispy, parmesan + parsley"},
+  {n:"Old #29", sm:20, lg:30, top:["canadian bacon","mushrooms","ground sausage","black olives"]},
+  {n:"Italian Meat Combo", sm:20, lg:30, top:["pepperoni","salami","sliced Italian sausage","sliced meatballs"]},
+  {n:"Double Pepperoni & Bacon", sm:18, lg:28, top:["pepperoni","crumbled bacon","extra pepperoni on top"]},
+  {n:"Hawaii 5-0", sm:18, lg:28, top:["canadian bacon","pineapple","extra canadian bacon on top"]},
+  {n:"Point Break", sm:18, lg:28, top:["pepperoni","pineapple","jalapeños"]},
+  {n:"Garlic Chicken", sm:18, lg:28, top:["roasted chicken","diced tomatoes","artichokes"], note:"creamy garlic tomato sauce"},
+  {n:"Bacon Chicken Ranch", sm:18, lg:28, top:["crumbled bacon","roasted chicken","red onions"], note:"ranch-tomato sauce"},
+  {n:"Texas Ranger", sm:18, lg:28, top:["roasted chicken","mama lil's peppers","red onions"], note:"BBQ-tomato sauce, BBQ drizzle"},
+  {n:"Public Enemies", sm:20, lg:30, top:["ground sausage","black olives","garlic","mushrooms"]},
+  {n:"Reservoir Dogs", sm:16, lg:26, top:["pepperoni","ground sausage"], note:"spicy sriracha-rose sauce"},
+  {n:"Heat", sm:20, lg:30, top:["prosciutto","salami","red onions","mama lil's peppers"]},
+  {n:"Athenian", sm:22, lg:33, top:["sliced meatballs","green peppers","red onions","diced tomatoes","feta"]},
+  {n:"Sicilian", sm:22, lg:33, top:["spinach","artichokes","kalamata olives","sun-dried tomatoes","feta"], note:"tomato-pesto sauce"},
+  {n:"Primavera", sm:22, lg:33, top:["mushrooms","roasted peppers & onions","diced tomatoes"]},
+  {n:"Margherita", sm:18, lg:28, top:["fresh mozzarella","basil","garlic","diced tomatoes","balsamic drizzle"]},
+  {n:"Three Cheese", sm:16, lg:26, top:["mozzarella","parmesan","feta"]},
+  {n:"Bonnie & Clyde", sm:18, lg:28, top:["three cheese","pepperoni on half"]},
+];
+
+const GRINDERS = [
+  {n:"Meatball & Mushroom", ing:["sliced meatballs","mushrooms","mozzarella"]},
+  {n:"Italian Roast Beef", ing:["sliced roast beef","roasted red & green peppers","onions","mozzarella","au jus"]},
+  {n:"Muffaletta", ing:["canadian bacon","salami","olive tapenade","olive oil","mozzarella"]},
+  {n:"Pesto Chicken", ing:["herbed chicken","mozzarella","red onions","diced tomatoes","pesto mayo"]},
+  {n:"Roadhouse", ing:["sliced Italian sausage","pepperoni","onions","mozzarella"]},
+  {n:"Texas Ranger", ing:["herbed chicken","mama lil's peppers","red onions","BBQ sauce","mozzarella"]},
+];
+
+const SLICE_SPECIALS = [
+  {day:"Monday", pizza:"Double Pepperoni & Bacon"},
+  {day:"Tuesday", pizza:"Roadhouse"},
+  {day:"Wednesday", pizza:"Public Enemies"},
+  {day:"Thursday", pizza:"Italian Meat Combo"},
+  {day:"Friday", pizza:"Point Break"},
+  {day:"Saturday", pizza:"Old #29"},
+  {day:"Sunday", pizza:"Rotating Selection"},
+];
+
+const APPS = [
+  {n:"Garlic Bread", p:1}, {n:"Cheese Bread", p:8}, {n:"Meatballs Appetizer", p:11},
+  {n:"Caprese", p:8}, {n:"Roasted Cauliflower", p:10}, {n:"Chicken Wings", p:14},
+  {n:"Spicy Garlic Prawns", p:14},
+];
+
+const FACTS = [
+  {q:"How many slices does a <b>SMALL</b> (10-inch) pizza get cut into?", a:"8 slices", opts:["8 slices","6 slices","10 slices","12 slices"]},
+  {q:"How many slices does a <b>LARGE</b> (14-inch) pizza get cut into?", a:"10 slices", opts:["10 slices","8 slices","12 slices","14 slices"]},
+  {q:"For a Family-Style / catering order, a large can be cut into how many slices?", a:"12 slices", opts:["12 slices","10 slices","14 slices","16 slices"]},
+  {q:"Which crust upgrade costs <b>$1 extra</b> and is <b>small-size only</b>?", a:"Gluten-Free Thin Crust", opts:["Gluten-Free Thin Crust","Deep Dish","Stuffed Crust","Sicilian Square"]},
+  {q:"Half-and-half specialty pizzas are only available on which size?", a:"Large only", opts:["Large only","Small only","Both sizes","Family-style only"]},
+  {q:"When is <b>Happy Hour</b>?", a:"Daily from 7pm till close", opts:["Daily from 7pm till close","Daily 3–6pm","Weekdays 4–7pm","Daily 11am–3pm"]},
+  {q:"During Happy Hour, appetizers are $3 off — but which app is <b>excluded</b>?", a:"Garlic Bread", opts:["Garlic Bread","Chicken Wings","Caprese","Spicy Garlic Prawns"]},
+  {q:"Happy Hour pizza by the slice is priced at a flat…", a:"$3", opts:["$3","$4","$5","$2 off"]},
+  {q:"What are the hours for the <b>Lunch Menu</b>?", a:"Daily 11am–3pm", opts:["Daily 11am–3pm","Weekdays 11am–2pm","Daily 12–4pm","Weekends only"]},
+  {q:"A build-your-own pizza is limited to how many toppings?", a:"Five toppings", opts:["Five toppings","Three toppings","Unlimited","Seven toppings"]},
+  {q:"The 'Lunch Two Slice Combo' — add a second slice and get…", a:"$2 off", opts:["$2 off","a free drink","half off","a free salad"]},
+  {q:"Which bakery supplies the bread for the Garlic & Cheese Bread?", a:"Hillcrest Bakery", opts:["Hillcrest Bakery","Macrina Bakery","Grand Central","Essential Baking Co."]},
+  {q:"'Make it a Combo' with a slice = add a half salad for…", a:"$4", opts:["$4","$3","$5","free"]},
+  {q:"Which sauce comes on the <b>Reservoir Dogs</b> pizza?", a:"Spicy sriracha-rose sauce", opts:["Spicy sriracha-rose sauce","BBQ-tomato sauce","Creamy garlic","Tomato-pesto"]},
+  {q:"Catering family-style pans typically feed how many people?", a:"8–10 people", opts:["8–10 people","4–6 people","12–15 people","20+ people"]},
+];
+
+const DRESSINGS_HOUSE = ["Ranch","Creamy Feta","Italian"];
+const DRESSINGS_EXTRA = ["Bleu Cheese","Caesar","Honey Mustard","Balsamic","1000 Island"];
+
+/* ============================================================
+   QUESTION GENERATORS
+   ============================================================ */
+let SEED = Date.now() % 2147483647;
+function rnd(){ SEED = (SEED*48271) % 2147483647; return SEED/2147483647; }
+function shuffle(a){ a=a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1)); [a[i],a[j]]=[a[j],a[i]];} return a; }
+function pick(a){ return a[Math.floor(rnd()*a.length)]; }
+function sample(a,n,exclude){ const pool=shuffle(a.filter(x=>!exclude||!exclude.includes(x))); return pool.slice(0,n); }
+function money(n){ return "$"+n; }
+function cap(s){ return s.charAt(0).toUpperCase()+s.slice(1); }
+
+// build a multiple-choice q object from a correct answer + distractors
+function mc(mode, question, correct, distractors, why){
+  const opts = shuffle([correct, ...distractors]);
+  return { mode, q:question, a:correct, opts, why };
+}
+
+const GEN = {
+  // Which specialty pizza has these toppings?
+  toppings(){
+    const pz = pick(PIZZAS.filter(p=>p.top.length>=3 && !p.note?.includes("half")));
+    const shown = sample(pz.top, Math.min(3, pz.top.length)).map(cap).join(", ");
+    const distract = sample(PIZZAS.map(p=>p.n), 3, [pz.n]);
+    return mc("Topping intel",
+      `Which specialty pizza is built on <span class="hi">${shown}</span>?`,
+      pz.n, distract,
+      `The <b>${pz.n}</b>: ${pz.top.map(cap).join(", ")}${pz.note? " — "+pz.note : ""}.`);
+  },
+  // Name the LARGE price of a specialty pizza
+  price(){
+    const pz = pick(PIZZAS);
+    const wrongs = shuffle([26,28,30,33,34,23,24,18,20,22].filter(v=>v!==pz.lg)).slice(0,3).map(money);
+    return mc("The take (price)",
+      `What's the <b>LARGE</b> price of the <span class="hi">${pz.n}</span>?`,
+      money(pz.lg), wrongs,
+      `${pz.n}: small ${money(pz.sm)} / large ${money(pz.lg)}.`);
+  },
+  // Small vs large price gap / small price
+  priceSmall(){
+    const pz = pick(PIZZAS);
+    const wrongs = shuffle([16,18,20,22,23,26,28,30,33].filter(v=>v!==pz.sm)).slice(0,3).map(money);
+    return mc("The take (price)",
+      `What's the <b>SMALL</b> price of the <span class="hi">${pz.n}</span>?`,
+      money(pz.sm), wrongs,
+      `${pz.n}: small ${money(pz.sm)} / large ${money(pz.lg)}.`);
+  },
+  // Which day is this pizza the slice special?
+  sliceDay(){
+    const s = pick(SLICE_SPECIALS.filter(x=>x.pizza!=="Rotating Selection"));
+    const distract = sample(SLICE_SPECIALS.map(x=>x.day), 3, [s.day]);
+    return mc("Daily heist (specials)",
+      `On which day is <span class="hi">${s.pizza}</span> the by-the-slice Daily Specialty?`,
+      s.day, distract,
+      `${s.day} = ${s.pizza}. (Sunday is a rotating selection.)`);
+  },
+  // The reverse: which pizza is the special on this day?
+  dayPizza(){
+    const s = pick(SLICE_SPECIALS.filter(x=>x.pizza!=="Rotating Selection"));
+    const distract = sample(SLICE_SPECIALS.filter(x=>x.pizza!=="Rotating Selection").map(x=>x.pizza), 3, [s.pizza]);
+    return mc("Daily heist (specials)",
+      `What's the Daily Specialty slice on <span class="hi">${s.day}</span>?`,
+      s.pizza, distract,
+      `${s.day} → ${s.pizza}.`);
+  },
+  // Grinder ingredients — which grinder?
+  grinder(){
+    const g = pick(GRINDERS);
+    const shown = sample(g.ing.filter(x=>x!=="mozzarella"), Math.min(2,g.ing.length)).map(cap).join(" + ");
+    const distract = sample(GRINDERS.map(x=>x.n), 3, [g.n]);
+    return mc("Sandwich vault (grinders)",
+      `Which grinder features <span class="hi">${shown}</span>?`,
+      g.n, distract,
+      `${g.n} grinder: ${g.ing.map(cap).join(", ")}. ($14 full / $10 half at lunch.)`);
+  },
+  // Slice price by the slice
+  slicePrice(){
+    const items = [["Cheese",4],["Pepperoni",5],["Supreme",6],["Hawaiian",6],["Primavera",6],["Daily Specialty",6]];
+    const it = pick(items);
+    const wrongs = shuffle([3,4,5,6,7].filter(v=>v!==it[1])).slice(0,3).map(money);
+    return mc("The take (price)",
+      `A single <span class="hi">${it[0]}</span> slice costs…`,
+      money(it[1]), wrongs,
+      `By the slice: Cheese $4 · Pepperoni $5 · Supreme/Hawaiian/Primavera/Daily $6.`);
+  },
+  // Which section is this dish in?
+  section(){
+    const map = [
+      {n:"Chicken Piccata", s:"Baked Dishes & Pastas"},
+      {n:"Muffaletta", s:"Grinders"},
+      {n:"Shrimp Louie", s:"Salads"},
+      {n:"Classic Tiramisu", s:"Desserts"},
+      {n:"Spicy Garlic Prawns", s:"Appetizers"},
+      {n:"Minestrone", s:"Soup"},
+      {n:"Puttanesca", s:"Baked Dishes & Pastas"},
+      {n:"Caprese", s:"Appetizers"},
+      {n:"Italian Chop", s:"Salads"},
+      {n:"Limoncello Ricotta Cheesecake", s:"Desserts"},
+    ];
+    const it = pick(map);
+    const secs = ["Appetizers","Salads","Soup","Grinders","Baked Dishes & Pastas","Desserts"];
+    const distract = sample(secs, 3, [it.s]);
+    return mc("Know the floor (menu map)",
+      `Which section of the menu is <span class="hi">${it.n}</span> in?`,
+      it.s, distract, `${it.n} lives under <b>${it.s}</b>.`);
+  },
+  // App price
+  appPrice(){
+    const a = pick(APPS);
+    const wrongs = shuffle([1,8,10,11,14].filter(v=>v!==a.p)).slice(0,3).map(money);
+    return mc("The take (price)",
+      `What's the price of the <span class="hi">${a.n}</span> appetizer?`,
+      money(a.p), wrongs,
+      `${a.n} — ${money(a.p)}.`);
+  },
+  // Dressings
+  dressing(){
+    const isHouse = rnd()>0.5;
+    if(isHouse){
+      const d = pick(DRESSINGS_HOUSE);
+      const distract = sample(DRESSINGS_EXTRA,3,[]);
+      return mc("Know the floor (menu map)",
+        `Which of these is one of the <b>three homemade</b> dressings?`,
+        d, distract,
+        `Homemade: <b>Ranch, Creamy Feta, Italian</b>. Others (Bleu Cheese, Caesar, Honey Mustard, Balsamic, 1000 Island) are additional options.`);
+    } else {
+      const d = pick(DRESSINGS_EXTRA);
+      const distract = sample(DRESSINGS_HOUSE,3,[]);
+      // ensure 3 distractors even though house only has 3
+      return mc("Know the floor (menu map)",
+        `Which of these is an <b>additional</b> option, NOT one of the three homemade dressings?`,
+        d, distract,
+        `The three homemade are Ranch, Creamy Feta, Italian. <b>${d}</b> is an additional option.`);
+    }
+  },
+  // straight facts
+  fact(){
+    const f = pick(FACTS);
+    const distract = f.opts.filter(o=>o!==f.a);
+    return mc("House rules",
+      f.q, f.a, distract, `Answer: <b>${f.a}</b>.`);
+  },
+};
+
+// mode groups the player can toggle
+const MODES = [
+  {id:"toppings", t:"Topping intel", d:"Name the pizza by toppings", gens:["toppings"]},
+  {id:"prices",   t:"The take", d:"Prices & sizes", gens:["price","priceSmall","slicePrice","appPrice"]},
+  {id:"specials", t:"Daily specials", d:"Which slice, which day", gens:["sliceDay","dayPizza"]},
+  {id:"grinders", t:"Grinders", d:"Sandwich ingredients", gens:["grinder"]},
+  {id:"floor",    t:"Know the floor", d:"Menu map, dressings", gens:["section","dressing"]},
+  {id:"rules",    t:"House rules", d:"Hours, sizes, HH", gens:["fact"]},
+];
+
+/* ============================================================
+   ENGINE
+   ============================================================ */
+const S = { modes:new Set(MODES.map(m=>m.id)), len:12, quiz:[], i:0, score:0, missed:[] };
+const $ = s=>document.querySelector(s);
+const main = $("#main"), hud = $("#hud");
+
+function buildQuiz(){
+  const gens=[];
+  MODES.forEach(m=>{ if(S.modes.has(m.id)) gens.push(...m.gens); });
+  const q=[]; let guard=0; const seen=new Set();
+  while(q.length<S.len && guard<400){
+    guard++;
+    const g = GEN[pick(gens)]();
+    const key = g.q.replace(/<[^>]+>/g,"")+g.a;   // dedup by question+answer text
+    if(seen.has(key)) continue;
+    seen.add(key); q.push(g);
+  }
+  S.quiz=q; S.i=0; S.score=0; S.missed=[];
+}
+
+function renderStart(){
+  hud.classList.remove("on");
+  $("#tag").textContent = "pick your training focus";
+  main.innerHTML = `
+    <div class="card setup">
+      <div class="kicker"><span>Case file</span><span class="mode">recruit</span></div>
+      <p class="blurb">You're on the crew now. Learn the vault — every pizza, price, and daily special — before the doors open. Pick what to drill:</p>
+      <div class="modes" id="modes"></div>
+      <div class="lenrow">
+        <span class="lbl">Rounds</span>
+        <button class="len" data-len="8">8</button>
+        <button class="len" data-len="12">12</button>
+        <button class="len" data-len="20">20</button>
+      </div>
+      <button class="next show" id="start">Crack the vault →</button>
+    </div>`;
+  const mc = $("#modes");
+  MODES.forEach(m=>{
+    const b=document.createElement("button");
+    b.className="mchip"; b.setAttribute("aria-pressed", S.modes.has(m.id));
+    b.innerHTML=`<span class="t">${m.t}</span><span class="d">${m.d}</span>`;
+    b.onclick=()=>{ if(S.modes.has(m.id)){ if(S.modes.size>1) S.modes.delete(m.id); } else S.modes.add(m.id);
+      b.setAttribute("aria-pressed", S.modes.has(m.id)); };
+    mc.appendChild(b);
+  });
+  document.querySelectorAll(".len").forEach(b=>{
+    if(+b.dataset.len===S.len) b.setAttribute("aria-pressed","true");
+    b.onclick=()=>{ S.len=+b.dataset.len; document.querySelectorAll(".len").forEach(x=>x.setAttribute("aria-pressed", +x.dataset.len===S.len)); };
+  });
+  $("#start").onclick=()=>{ buildQuiz(); hud.classList.add("on"); renderQ(); };
+}
+
+function renderQ(){
+  const g=S.quiz[S.i];
+  $("#qn").textContent = String(S.i+1).padStart(2,"0")+" / "+String(S.len).padStart(2,"0");
+  $("#progbar").style.width = (S.i/S.len*100)+"%";
+  $("#takeN").textContent = S.score;
+  $("#tag").textContent = "no phone-a-friend";
+  main.innerHTML = `
+    <div class="card">
+      <div class="kicker"><span>Intel</span><span class="mode">${g.mode}</span></div>
+      <div class="q">${g.q}</div>
+      <div class="opts" id="opts"></div>
+      <div class="verdict" id="verdict"></div>
+      <button class="next" id="next">Next job →</button>
+    </div>`;
+  const keys=["A","B","C","D"], box=$("#opts");
+  g.opts.forEach((o,idx)=>{
+    const b=document.createElement("button");
+    b.className="opt"; b.innerHTML=`<span class="key">${keys[idx]}</span><span>${o}</span>`;
+    b.onclick=()=>answer(b,o,g);
+    box.appendChild(b);
+  });
+}
+
+function answer(btn, choice, g){
+  const opts=[...document.querySelectorAll(".opt")];
+  const win = choice===g.a;
+  opts.forEach(b=>{
+    b.disabled=true;
+    const label=b.querySelector("span:last-child").textContent;
+    if(label===g.a) b.classList.add("correct");
+    else if(label===choice) b.classList.add("wrong");
+    else b.classList.add("dim");
+  });
+  const v=$("#verdict");
+  if(win){ S.score++; $("#takeN").textContent=S.score;
+    v.className="verdict win show";
+    v.innerHTML=`<span class="lead">Clean getaway</span>${g.why}`;
+  } else {
+    S.missed.push({q:g.q, a:g.a, why:g.why});
+    v.className="verdict bust show";
+    v.innerHTML=`<span class="lead">🚨 Alarm tripped</span>${g.why}`;
+  }
+  const nx=$("#next"); nx.classList.add("show");
+  nx.textContent = S.i+1<S.len ? "Next job →" : "See the debrief →";
+  nx.onclick=()=>{ S.i++; if(S.i<S.len){ renderQ(); } else { renderDebrief(); } };
+  nx.focus();
+}
+
+function renderDebrief(){
+  hud.classList.remove("on");
+  const pct=Math.round(S.score/S.len*100);
+  $("#tag").textContent = "the debrief";
+  let rank, cls, note;
+  if(pct>=90){ rank="Vault Cracked · Master Server"; cls="ace"; note="Flawless. You could run this floor blindfolded. Go clock in."; }
+  else if(pct>=70){ rank="Getaway Clean"; cls="good"; note="Solid crew member. A couple of specials still trip you up — one more run and you're gold."; }
+  else if(pct>=50){ rank="Half the Loot"; cls=""; note="You know the basics. Drill the prices and daily specials before the rush."; }
+  else{ rank="Alarm's Blaring"; cls=""; note="Rookie mistakes — but that's what training's for. Run it again, focus on the misses below."; }
+
+  const dash = 2*Math.PI*54;
+  main.innerHTML = `
+    <div class="card debrief">
+      <div class="kicker"><span>After-action</span><span class="mode">debrief</span></div>
+      <div class="safe-dial">
+        <svg viewBox="0 0 120 120" width="132" height="132" aria-hidden="true">
+          <circle cx="60" cy="60" r="54" fill="none" stroke="#cabf9f" stroke-width="9"/>
+          <circle cx="60" cy="60" r="54" fill="none" stroke="${pct>=70?'#4f7a52':pct>=50?'#c9a24b':'#9e3b32'}"
+            stroke-width="9" stroke-linecap="round" stroke-dasharray="${dash}"
+            stroke-dashoffset="${dash*(1-pct/100)}" transform="rotate(-90 60 60)"/>
+          <text x="60" y="58" text-anchor="middle" font-family="ui-monospace,monospace" font-size="26" font-weight="800" fill="#221d14">${pct}%</text>
+          <text x="60" y="76" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9" letter-spacing="2" fill="#6b6047">SCORE</text>
+        </svg>
+      </div>
+      <div class="score-big">${S.score}<span class="slash"> / ${S.len}</span></div>
+      <div class="rank ${cls}">${rank}</div>
+      <p class="note">${note}</p>
+      <div id="misslist"></div>
+      <button class="next show" id="again">Run it again →</button>
+    </div>`;
+  if(S.missed.length){
+    const wrap=document.createElement("div"); wrap.className="missed";
+    wrap.innerHTML=`<h4>The jobs that got away (${S.missed.length})</h4>`;
+    const ul=document.createElement("ul");
+    S.missed.forEach(m=>{ const li=document.createElement("li");
+      li.innerHTML=`<b>${m.q.replace(/<[^>]+>/g,"")}</b><br>${m.why}`; ul.appendChild(li); });
+    wrap.appendChild(ul); $("#misslist").appendChild(wrap);
+  }
+  $("#again").onclick=()=>renderStart();
+}
+
+renderStart();
+</script>
+
+</body>
+</html>
